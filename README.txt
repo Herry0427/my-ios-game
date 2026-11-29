@@ -23,5 +23,8 @@ my-ios-game — PWA 街机壳 + Supabase 云端。
 部署前需确保 migrations/016_receipt_days.sql 已应用到目标 Supabase 数据库。昵称只是标识而非安全认证；当前表禁用了 RLS，任何知道公开密钥的人理论上都能读写账单，不应存储敏感财务信息。需要真正私密的跨设备账单时，必须改用 Supabase Auth 并启用按用户隔离的 RLS。
 RPA 看板地址跨设备：先运行 migrations/017_rpa_dashboard_settings.sql，再在原设备同一昵称下打开 RPA 模块，等提示“本机地址已同步到云端”；新设备用同一昵称进入模块后自动拉取。填写新的 HTTPS 地址并点击“连接”也会上传；提示“地址已保存到云端”才表示成功。此表 RLS 同样关闭，网址如含 token 可被他人读取，请勿存储敏感令牌；穿透地址变动时需重新保存。
 
+部署与旧版清理：GitHub Pages 使用 main 分支根目录，公网地址 https://herry0427.github.io/my-ios-game/ 。旧版 Student Evolution Farm 已从当前版本移除；根目录 sw.js 是旧 Service Worker 的退出清理脚本，必须保留，不能再删除。旧设备检测到更新后会清理 student-evolution-farm-* 缓存、注销旧 worker 并重新加载当前页面，不清除 localStorage 或其他应用缓存。
+回归测试：node tests/test_legacy_farm_cleanup.js；py -3 tests/test_legacy_farm_cleanup_e2e.py（真实浏览器复现旧农场缓存后恢复私人空间，不写数据库）。
+
 一键拉取并推送：双击 run_push.bat
 仅同步逻辑：sync-to-github.ps1 / push_once.ps1
