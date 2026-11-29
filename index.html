@@ -2946,7 +2946,12 @@
         <button type="button" id="lb-split-btn">拆成段落</button>
         <button type="button" id="lb-clear-btn">清空输入</button>
       </div>
+      <div class="lb-compose-row">
+        <button type="button" id="lb-sync-btn">同步文本</button>
+        <button type="button" id="lb-import-btn">导入本机旧文本</button>
+      </div>
     </div>
+    <p class="lb-meta" id="lb-cloud-status" role="status">文本按昵称同步到云端 · 朗读使用本机语音，不保存音频</p>
     <p class="lb-meta" id="lb-meta">粘贴一条后点加入列表，可保存多条；点某条即可朗读</p>
     <div class="lb-list-scroll" id="lb-list-scroll">
       <ul class="lb-list" id="lb-list"></ul>
@@ -3418,7 +3423,7 @@
 
   <script src="vendor/three.min.js"></script>
   <script src="receipt.js?v=20261119-tabs-1"></script>
-  <script src="listenbook.js"></script>
+  <script src="listenbook.js?v=20261129-cloud-text-1"></script>
   <script>
 (function () {
   'use strict';

@@ -37,6 +37,160 @@
   var keepTimer = null;
   var persistTimer = null;
   var textTimer = null;
+  var accountOwner = '';
+  var pendingItems = {};
+  var syncPromise = null;
+  var syncTimer = null;
+  var refreshTimer = null;
+
+  function ownerKey() {
+    return global.getReceiptOwnerKey ? String(global.getReceiptOwnerKey() || '').trim() : '';
+  }
+
+  function accountStorageKey(owner) {
+    return STORAGE_KEY + '_account_' + encodeURIComponent(owner);
+  }
+
+  function cloudStatus(message) {
+    var hint = el('lb-cloud-status');
+    if (hint) hint.textContent = message;
+  }
+
+  function validItems(items) {
+    return (Array.isArray(items) ? items : []).filter(function (item) {
+      return item && /^[a-zA-Z0-9_-]+$/.test(item.id) && typeof item.text === 'string' && item.text.trim();
+    }).map(function (item) { return { id: item.id, text: item.text }; });
+  }
+
+  function persistAccount() {
+    if (!accountOwner) return;
+    try {
+      localStorage.setItem(accountStorageKey(accountOwner), JSON.stringify({
+        items: state.items, pending: pendingItems,
+        currentId: state.currentId, loop: state.loop, rate: state.rate,
+        voiceURI: state.voiceURI, splitOn: state.splitOn, lyricsOn: state.lyricsOn, index: state.index
+      }));
+    } catch (e) {
+      cloudStatus('本机存储失败，请保持页面打开并点击同步重试');
+    }
+  }
+
+  function switchAccount() {
+    var owner = ownerKey();
+    if (owner === accountOwner) return;
+    if (accountOwner) persistAccount();
+    stopSpeak();
+    accountOwner = owner;
+    pendingItems = {};
+    state.items = [];
+    state.text = '';
+    state.currentId = '';
+    state.segments = [];
+    state.index = 0;
+    state.utterIndex = 0;
+    state.splitOn = false;
+    state.loop = 'one';
+    state.rate = 1;
+    state.voiceURI = '';
+    state.lyricsOn = true;
+    if (el('lb-input')) el('lb-input').value = '';
+    loadStore();
+    cloudStatus(owner ? '正在同步文本…' : '请登录后同步文本');
+  }
+
+  function queueItem(item, deleted) {
+    if (!accountOwner || accountOwner !== ownerKey()) return;
+    pendingItems[item.id] = { id: item.id, text: deleted ? '' : item.text, deleted: !!deleted };
+    persistAccount();
+    cloudStatus('文本待同步；本机副本已保留');
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncCloud, 250);
+  }
+
+  async function syncCloud() {
+    switchAccount();
+    if (!accountOwner) return;
+    if (syncPromise) {
+      await syncPromise;
+      return syncCloud();
+    }
+    var owner = accountOwner;
+    var client = global.getSb ? global.getSb() : null;
+    if (!client) { cloudStatus('云端未连接；本机副本保留，联网后重试'); return; }
+    cloudStatus('正在同步文本…');
+    syncPromise = (async function () {
+      try {
+        var sent = Object.keys(pendingItems).map(function (id) { return pendingItems[id]; });
+        for (var i = 0; i < sent.length; i++) {
+          var operation = sent[i];
+          if (owner !== ownerKey() || owner !== accountOwner) return;
+          var row = { user_id: owner, id: operation.id, text: operation.text, deleted: operation.deleted };
+          var saved = await client.from('listenbook_items').upsert(row, {
+            onConflict: 'user_id,id', ignoreDuplicates: !operation.deleted
+          });
+          if (saved.error) throw saved.error;
+          if (owner !== ownerKey() || owner !== accountOwner) return;
+          if (pendingItems[operation.id] === operation) delete pendingItems[operation.id];
+          persistAccount();
+        }
+        var rows = [];
+        var offset = 0;
+        while (true) {
+          var result = await client.from('listenbook_items').select('id,text,deleted,created_at')
+            .eq('user_id', owner).order('created_at').order('id').range(offset, offset + 499);
+          if (result.error) throw result.error;
+          rows = rows.concat(result.data || []);
+          if (!result.data || result.data.length < 500) break;
+          offset += 500;
+        }
+        if (owner !== ownerKey() || owner !== accountOwner) return;
+        var merged = validItems(rows.filter(function (row) { return !row.deleted; }));
+        Object.keys(pendingItems).forEach(function (id) {
+          merged = merged.filter(function (item) { return item.id !== id; });
+          if (!pendingItems[id].deleted) merged.push({ id: id, text: pendingItems[id].text });
+        });
+        var oldText = state.text;
+        state.items = merged;
+        if (!currentItem()) state.currentId = state.items.length ? state.items[0].id : '';
+        state.text = currentItem() ? currentItem().text : '';
+        if (oldText !== state.text) {
+          stopSpeak();
+          state.index = 0;
+          state.utterIndex = 0;
+          state.segments = state.splitOn ? splitIntoSegments(state.text) : [];
+        }
+        persistAccount();
+        renderAll();
+        cloudStatus(Object.keys(pendingItems).length ? '文本待同步；本机副本已保留' : '文本已同步到云端 · 朗读使用本机语音');
+      } catch (e) {
+        console.warn('[listenbook sync]', e);
+        if (owner === accountOwner && owner === ownerKey()) cloudStatus('云端同步失败；本机副本保留，点击同步重试');
+      }
+    })();
+    try { await syncPromise; } finally { syncPromise = null; }
+  }
+
+  function importLegacy() {
+    switchAccount();
+    if (!accountOwner) return;
+    if (!global.confirm('将此浏览器旧听书文本导入当前昵称「' + accountOwner + '」的云端列表？请确认这些内容属于此账号。')) return;
+    try {
+      var claimed = localStorage.getItem(STORAGE_KEY + '_claimed');
+      if (claimed && claimed !== accountOwner) { cloudStatus('旧文本已归属其他账号，不能重复认领'); return; }
+      var raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('arcade_listenbook_v2') || localStorage.getItem('arcade_listenbook_v1');
+      var legacy = raw ? JSON.parse(raw) : {};
+      var items = legacy.items || (legacy.text ? [{ id: 'legacy_text', text: legacy.text }] : []);
+      localStorage.setItem(STORAGE_KEY + '_claimed', accountOwner);
+      validItems(items).forEach(function (item) {
+        if (state.items.some(function (existing) { return existing.id === item.id; })) return;
+        state.items.push(item);
+        queueItem(item, false);
+      });
+      persistAccount();
+      renderAll();
+      syncCloud();
+    } catch (e) { cloudStatus('导入失败；旧文本未删除，请重试'); }
+  }
 
   function cleanForSpeech(text) {
     var lines = String(text || '')
@@ -331,6 +485,7 @@
     item = { id: newItemId(), text: body };
     state.items.push(item);
     state.currentId = item.id;
+    queueItem(item, false);
     return item;
   }
 
@@ -402,18 +557,12 @@
 
   function loadStore() {
     try {
-      var raw =
-        localStorage.getItem(STORAGE_KEY) ||
-        localStorage.getItem('arcade_listenbook_v2') ||
-        localStorage.getItem('arcade_listenbook_v1');
+      var raw = accountOwner ? localStorage.getItem(accountStorageKey(accountOwner)) : null;
       if (!raw) return;
       var o = JSON.parse(raw);
+      pendingItems = o.pending && typeof o.pending === 'object' ? o.pending : {};
       if (o && Array.isArray(o.items)) {
-        state.items = o.items.filter(function (it) {
-          return it && typeof it.text === 'string' && it.text.replace(/^\s+|\s+$/g, '');
-        }).map(function (it) {
-          return { id: it.id || newItemId(), text: it.text };
-        });
+        state.items = validItems(o.items);
       } else if (o && typeof o.text === 'string' && o.text.replace(/^\s+|\s+$/g, '')) {
         state.items = [{ id: newItemId(), text: o.text }];
       }
@@ -431,22 +580,7 @@
   }
 
   function saveStore() {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          items: state.items,
-          currentId: state.currentId,
-          text: state.text,
-          loop: state.loop,
-          rate: state.rate,
-          voiceURI: state.voiceURI,
-          splitOn: state.splitOn,
-          lyricsOn: state.lyricsOn,
-          index: state.index
-        })
-      );
-    } catch (e) {}
+    persistAccount();
   }
 
   function scheduleSave() {
@@ -496,7 +630,8 @@
   }
 
   function removeItem(id) {
-    var i;
+    var item = state.items.filter(function (entry) { return entry.id === id; })[0];
+    if (item) queueItem(item, true);
     var was = state.currentId === id;
     state.items = state.items.filter(function (it) {
       return it.id !== id;
@@ -946,6 +1081,12 @@
     var list;
     if (state.bound) return;
     state.bound = true;
+    if (el('lb-sync-btn')) el('lb-sync-btn').addEventListener('click', syncCloud);
+    if (el('lb-import-btn')) el('lb-import-btn').addEventListener('click', importLegacy);
+    global.addEventListener('online', function () { if (refreshTimer) syncCloud(); });
+    document.addEventListener('visibilitychange', function () {
+      if (refreshTimer && document.visibilityState === 'visible') syncCloud();
+    });
     input = el('lb-input');
     if (el('lb-add-btn')) {
       el('lb-add-btn').addEventListener('click', function () {
@@ -1029,14 +1170,21 @@
 
   function onEnter() {
     bindOnce();
-    loadStore();
+    switchAccount();
     updateVoiceButton();
     setSourceText(state.text, { keepItemText: true });
+    syncCloud();
+    clearInterval(refreshTimer);
+    refreshTimer = setInterval(function () {
+      if (document.visibilityState !== 'hidden') syncCloud();
+    }, 15000);
   }
 
   function onLeave() {
     closeVoicePicker();
     stopSpeak();
+    clearInterval(refreshTimer);
+    refreshTimer = null;
     if (state.bound) saveStore();
   }
 
