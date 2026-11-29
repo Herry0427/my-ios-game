@@ -27,16 +27,18 @@ def main():
             try:
                 page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
                 page.route('**/*.supabase.co/**', lambda route: route.continue_()
-                           if '/rest/v1/listenbook_items' in route.request.url and route.request.method == 'GET'
+                           if route.request.method == 'GET'
+                           or '/rest/v1/rpc/login_or_register_by_nickname' in route.request.url
                            else route.fulfill(status=200, content_type='application/json', body='[]'))
                 url = os.environ.get('LISTENBOOK_TEST_URL') or 'http://127.0.0.1:%d/index.html' % server.server_port
                 page.goto(url, wait_until='domcontentloaded')
-                page.wait_for_function("typeof window.goToView === 'function'")
-                page.evaluate("""owner => {
-                  window.getReceiptOwnerKey = () => owner;
-                  document.getElementById('nickname-modal').classList.remove('visible');
-                  window.goToView('listenbook');
-                }""", report['owner'])
+                page.locator('#nickname-modal.visible').wait_for(state='visible')
+                page.fill('#nickname-input', report['nickname'])
+                page.click('#nickname-confirm')
+                page.wait_for_function("!document.getElementById('nickname-modal').classList.contains('visible')")
+                page.wait_for_function("document.getElementById('lobby-display-name').textContent.trim() === 'Herry'")
+                assert page.evaluate('window.getReceiptOwnerKey()') == report['nickname']
+                page.click('#btn-enter-listenbook')
                 page.wait_for_function("document.getElementById('lb-cloud-status').textContent.includes('文本已同步到云端')", timeout=45000)
                 actual = page.locator('#lb-list .lb-item').evaluate_all("""nodes => nodes
                   .filter(node => node.dataset.lbId.startsWith('catalog_'))
@@ -50,7 +52,15 @@ def main():
                     assert row['label'].startswith(source['category'] + ' · '), row
                 assert page.locator('#listenbook-screen').is_visible()
                 assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
-                print('PASS: 192 catalog lessons visible on mobile; exact filenames, grade labels and lesson ordering; read-only')
+                page.reload(wait_until='domcontentloaded')
+                page.wait_for_function("!document.getElementById('nickname-modal').classList.contains('visible') && document.getElementById('lobby-display-name').textContent.trim() === 'Herry'")
+                page.click('#btn-enter-listenbook')
+                page.wait_for_function("document.getElementById('lb-cloud-status').textContent.includes('文本已同步到云端')", timeout=45000)
+                assert page.locator('#lb-list [data-lb-id^="catalog_"]').count() == 192
+                page.click('#lb-sync-btn')
+                page.wait_for_function("document.getElementById('lb-cloud-status').textContent.includes('文本已同步到云端')", timeout=45000)
+                assert page.locator('#lb-list [data-lb-id^="catalog_"]').count() == 192
+                print('PASS: real Herry login, 192 mobile lessons, restored login after reload and manual sync; no owner overrides')
             finally:
                 browser.close()
     finally:

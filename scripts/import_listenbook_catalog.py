@@ -33,7 +33,7 @@ def build_rows(source, owner):
     """构造带稳定 ID 的教材数据，原样保留正文。
 
     :param source: 包含四个年级子目录的 catalog 路径。
-    :param owner: 数据归属的真实账号主键。
+    :param owner: 数据归属的规范登录昵称，与页面查询条件一致。
     :return: 可写入 listenbook_items 的字典列表。
     """
     rows = []
@@ -90,7 +90,7 @@ def main():
     profiles = rest_get('profiles', {'select': 'id,nickname', 'nickname': 'ilike.' + args.owner})
     if len(profiles) != 1:
         raise RuntimeError('昵称没有唯一匹配的现有账号，停止导入，不创建账号')
-    owner = profiles[0]['id']
+    owner = profiles[0]['nickname'].strip()
     for row in rows:
         row['user_id'] = owner
     if args.apply:

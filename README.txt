@@ -29,6 +29,8 @@ RPA 看板地址跨设备：先运行 migrations/017_rpa_dashboard_settings.sql�
 
 教材导入：先应用 migrations/019_listenbook_titles.sql。scripts/import_listenbook_catalog.py --owner Herry 默认只预览，加 --apply 导入资源/catalog 四个年级；稳定 ID 避免重复，存在的记录不覆盖。每个文件一条，title 使用子文件名去掉 .md，category 使用年级目录，text 原样保存全文。三年级 38、四年级 52、五年级 55、六年级 47，共 192 篇。回读核验报告位于 output/catalog_import_report.json（本机产物，不入库）。py -3 tests/test_listenbook_catalog.py 只读核验真实云端在手机尺寸页面显示的全部文件名和年级。
 
+教材归属修复：migrations/020_listenbook_catalog_owner.sql 将 Herry 历史 UUID 下误导入的 catalog_ 教材移到规范昵称 Herry，与 getReceiptOwnerKey() 一致；原 UUID 仅在目标存在完整相同副本后清除。导入工具只使用 profiles.nickname，不使用 profiles.id。教材回归测试必须走真实昵称登录、点击听书及刷新恢复登录，不允许覆盖 getReceiptOwnerKey 绕过验证。
+
 部署与旧版清理：GitHub Pages 使用 main 分支根目录，公网地址 https://herry0427.github.io/my-ios-game/ 。旧版 Student Evolution Farm 已从当前版本移除；根目录 sw.js 是旧 Service Worker 的退出清理脚本，必须保留，不能再删除。旧设备检测到更新后会清理 student-evolution-farm-* 缓存、注销旧 worker 并重新加载当前页面，不清除 localStorage 或其他应用缓存。
 回归测试：node tests/test_legacy_farm_cleanup.js；py -3 tests/test_legacy_farm_cleanup_e2e.py（真实浏览器复现旧农场缓存后恢复私人空间，不写数据库）。
 
