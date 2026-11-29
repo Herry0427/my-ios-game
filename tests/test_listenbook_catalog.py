@@ -4,6 +4,7 @@ import functools
 import http.server
 import json
 import os
+import re
 import threading
 from pathlib import Path
 
@@ -46,6 +47,13 @@ def main():
                     title:node.querySelector('.lb-item-title').textContent,
                     label:node.querySelector('.lb-item-len').textContent}))""")
                 assert len(actual) == len(expected) == 192, len(actual)
+                stored = page.evaluate("""() => {
+                  const key = 'arcade_listenbook_v3_account_' + encodeURIComponent(window.getReceiptOwnerKey());
+                  return JSON.parse(localStorage.getItem(key)).items.filter(item => item.id.startsWith('catalog_'));
+                }""")
+                for item in stored:
+                    assert not re.search(r'(?m)^\s*#{1,6}\s|^\s*师[：:]|\[[^\]\n]*\]', item['text']), item['title']
+                assert any('板书：' in item['text'] for item in stored)
                 for row, source in zip(actual, expected):
                     assert row['id'] == source['id'], row
                     assert row['title'] == source['title'], row
