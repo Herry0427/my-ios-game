@@ -163,6 +163,34 @@ def main():
                 assert ('other_owner', 'legacy_one') not in rows
                 assert all(set(row) == {'user_id', 'id', 'text', 'deleted'} for row in writes)
                 print('PASS: confirmed legacy import retains source, prevents cross-account claim; no audio uploaded')
+
+                for item_id, title, category in [
+                    ('catalog_later', '02-小数乘法', '五年级数学'),
+                    ('catalog_first', '01-观察物体', '三年级数学'),
+                    ('catalog_second', '02-混合运算', '三年级数学')
+                ]:
+                    rows[('catalog_owner', item_id)] = {
+                        'id': item_id, 'title': title, 'category': category,
+                        'text': '正文与文件名不同，用于测试本机朗读。',
+                        'deleted': False, 'created_at': '2026-11-29T00:00:00Z'
+                    }
+                enter(b, 'catalog_owner')
+                synced(b)
+                assert b.locator('#lb-list .lb-item-title').all_text_contents() == [
+                    '01-观察物体', '02-混合运算', '02-小数乘法'
+                ]
+                assert b.locator('#lb-list .lb-item-len').first.inner_text().startswith('三年级数学 · ')
+                b.click('#lb-play')
+                b.wait_for_function("window.__spoken.some(text => text.includes('正文与文件名不同'))")
+                assert b.locator('#lb-list .lb-item--on .lb-item-title').inner_text() == '01-观察物体'
+                b.click('#lb-play')
+                failed_devices.add('B')
+                b.reload()
+                b.wait_for_function("typeof window.goToView === 'function'")
+                enter(b, 'catalog_owner')
+                assert b.locator('#lb-list .lb-item-title').first.inner_text() == '01-观察物体'
+                assert b.locator('#lb-list .lb-item-len').first.inner_text().startswith('三年级数学 · ')
+                print('PASS: full filename titles, grade labels and order survive offline reload; local speech uses body')
             finally:
                 for context in contexts:
                     context.close()

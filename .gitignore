@@ -11,3 +11,6 @@ supabase_local.env
 
 # 第三方克隆（HowToCook 等），体积大且不入库
 .vendor/
+
+# 本机导入核验报告
+output/

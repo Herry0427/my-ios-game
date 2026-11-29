@@ -59,7 +59,9 @@
   function validItems(items) {
     return (Array.isArray(items) ? items : []).filter(function (item) {
       return item && /^[a-zA-Z0-9_-]+$/.test(item.id) && typeof item.text === 'string' && item.text.trim();
-    }).map(function (item) { return { id: item.id, text: item.text }; });
+    }).map(function (item) {
+      return { id: item.id, text: item.text, title: String(item.title || ''), category: String(item.category || '') };
+    });
   }
 
   function persistAccount() {
@@ -136,7 +138,7 @@
         var rows = [];
         var offset = 0;
         while (true) {
-          var result = await client.from('listenbook_items').select('id,text,deleted,created_at')
+          var result = await client.from('listenbook_items').select('id,text,title,category,deleted,created_at')
             .eq('user_id', owner).order('created_at').order('id').range(offset, offset + 499);
           if (result.error) throw result.error;
           rows = rows.concat(result.data || []);
@@ -148,6 +150,14 @@
         Object.keys(pendingItems).forEach(function (id) {
           merged = merged.filter(function (item) { return item.id !== id; });
           if (!pendingItems[id].deleted) merged.push({ id: id, text: pendingItems[id].text });
+        });
+        merged.sort(function (a, b) {
+          var grades = ['三年级数学', '四年级数学', '五年级数学', '六年级数学'];
+          var ai = grades.indexOf(a.category);
+          var bi = grades.indexOf(b.category);
+          if (ai !== bi) return ai - bi;
+          if (ai >= 0) return String(a.title).localeCompare(String(b.title), 'zh-CN', { numeric: true });
+          return 0;
         });
         var oldText = state.text;
         state.items = merged;
@@ -795,22 +805,22 @@
           '"><span class="lb-item-idx">' +
           (i + 1 < 10 ? '0' : '') +
           (i + 1) +
-          '</span><span class="lb-item-main"><span class="lb-item-title"></span><span class="lb-item-len">' +
-          it.text.length +
-          ' 字</span></span><button type="button" class="lb-item-del" data-lb-del="' +
+          '</span><span class="lb-item-main"><span class="lb-item-title"></span><span class="lb-item-len"></span></span><button type="button" class="lb-item-del" data-lb-del="' +
           it.id +
           '" aria-label="删除">×</button></li>';
       }
       list.innerHTML = html;
       for (i = 0; i < state.items.length; i++) {
-        list.children[i].querySelector('.lb-item-title').textContent = previewText(state.items[i].text) || '（空）';
+        list.children[i].querySelector('.lb-item-title').textContent = state.items[i].title || previewText(state.items[i].text) || '（空）';
+        list.children[i].querySelector('.lb-item-len').textContent =
+          (state.items[i].category ? state.items[i].category + ' · ' : '') + state.items[i].text.length + ' 字';
       }
     }
     if (now) {
       now.textContent = !segs.length
         ? '先加入一条文本再播放'
         : ((state.playing ? '朗读中 · ' : state.paused ? '已暂停 · ' : '') +
-            (previewText(state.text) || segs[state.index].title));
+            ((currentItem() && currentItem().title) || previewText(state.text) || segs[state.index].title));
     }
     if (play) play.textContent = state.playing ? '暂停' : '播放';
     if (loopBtn) loopBtn.textContent = LOOP_LABEL[state.loop] || LOOP_LABEL.one;
