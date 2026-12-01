@@ -3,8 +3,8 @@
 """
 ios_game · Supabase 数据库联动入口（Management API）
 
-默认执行 migrations/ 下按文件名排序的全部 .sql，用于建表、改表、RLS 修复。
-后续库结构变更：在 migrations/ 新增 002_xxx.sql，再运行本脚本即可。
+默认仅列出 migrations/ 下按文件名排序的全部 .sql（--dry-run）。
+执行迁移必须显式指定尚未执行的 SQL 文件，避免重放历史迁移。
 
 凭证（勿提交仓库）:
   环境变量 SUPABASE_MANAGEMENT_TOKEN、SUPABASE_PROJECT_REF
@@ -12,7 +12,7 @@ ios_game · Supabase 数据库联动入口（Management API）
   或 ios_game/.secrets/supabase.env（见 README_SECRETS.txt）
 
 用法:
-  python supabase_migrate.py              # 执行全部迁移
+  python supabase_migrate.py migrations/021_remove_snake.sql  # 执行指定增量迁移
   python supabase_migrate.py --dry-run    # 仅打印将执行的文件
   python supabase_migrate.py path/to.sql  # 仅执行单个 SQL 文件（兼容旧 apply_supabase_schema）
 """
@@ -78,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
         "sql_file",
         nargs="?",
         default=None,
-        help="可选：只执行该 SQL 文件（默认执行 migrations/*.sql）",
+        help="执行指定 SQL 文件；已有数据库仅指定尚未执行的增量迁移",
     )
     parser.add_argument(
         "--dry-run",
@@ -86,6 +86,10 @@ def main(argv: list[str] | None = None) -> int:
         help="不调用 API，只列出将执行的文件",
     )
     args = parser.parse_args(argv)
+
+    if not args.sql_file and not args.dry_run:
+        print("错误: 必须指定尚未执行的增量 SQL 文件；禁止重放全部历史迁移。", file=sys.stderr)
+        return 1
 
     token = os.environ.get("SUPABASE_MANAGEMENT_TOKEN", "").strip()
     project_ref = os.environ.get("SUPABASE_PROJECT_REF", DEFAULT_PROJECT_REF).strip()

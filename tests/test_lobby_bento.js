@@ -41,15 +41,15 @@ ok(welcome.slice(actionsStart).indexOf('title="退出登录 / 切换账号"') >=
 ok((welcome.slice(actionsStart).match(/<svg /g) || []).length === 2, '两个顶部按钮均为 SVG 图标');
 ok(lobby.indexOf('lobby-footer') < 0, '底部文字按钮已移除');
 
-var ids = ['btn-enter-receipt', 'btn-enter-memo', 'btn-enter-recipes', 'btn-enter-rpa', 'btn-enter-listenbook', 'btn-enter-snake'];
+var ids = ['btn-enter-receipt', 'btn-enter-memo', 'btn-enter-recipes', 'btn-enter-rpa', 'btn-enter-listenbook'];
 var positions = ids.map(function (id) { return lobby.indexOf('id="' + id + '"'); });
-ok(positions.every(function (p) { return p >= 0; }), '六个入口按钮齐全');
+ok(positions.every(function (p) { return p >= 0; }), '五个入口按钮齐全');
 ok(positions[0] >= 0 && positions.every(function (p, i) { return i === 0 || p > positions[i - 1]; }), '记账簿排在首位');
-ok((lobby.match(/class="tile-btn/g) || []).length === 6, '大厅恰好六张入口卡片');
-ok((lobby.match(/class="tile-icon"/g) || []).length === 6, '每张卡片都有图标');
-ok((lobby.match(/<svg /g) || []).length >= 6, '图标使用 SVG');
-ok((lobby.match(/class="tile-title"/g) || []).length === 6, '每张卡片都有主标题');
-ok((lobby.match(/class="tile-sub"/g) || []).length === 6, '每张卡片都有副标题');
+ok((lobby.match(/class="tile-btn/g) || []).length === 5, '大厅恰好五张入口卡片');
+ok((lobby.match(/class="tile-icon"/g) || []).length === 5, '每张卡片都有图标');
+ok((lobby.match(/<svg /g) || []).length >= 5, '图标使用 SVG');
+ok((lobby.match(/class="tile-title"/g) || []).length === 5, '每张卡片都有主标题');
+ok((lobby.match(/class="tile-sub"/g) || []).length === 5, '每张卡片都有副标题');
 
 ok(html.indexOf('background: #F5F7FA') >= 0, '页面背景 #F5F7FA');
 ok(/border-radius:\s*16px/.test(ruleBody('#lobby-screen .tile-btn')), '卡片圆角 16px');
@@ -81,6 +81,8 @@ ok(/nickInput\.value = ''/.test(ruleBody('function clearArcadeSession()')), '退
 
 ok(lobby.indexOf('btn-logout-switch') >= 0 && lobby.indexOf('btn-force-refresh') >= 0, '保留退出登录与强制刷新');
 
+ok(/<div class="tile-placeholder" aria-hidden="true"><\/div>/.test(lobby), '移除游戏后保留网格占位');
+ok(!/snake|highScore|unlockedSkins|currentSkin|walletCoins|calabashCount|unlockedMaps/.test(html), '页面不再包含贪吃蛇及其经济系统');
 if (fails) {
   console.error('\n共 ' + fails + ' 项失败');
   process.exitCode = 1;

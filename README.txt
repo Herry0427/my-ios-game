@@ -12,7 +12,7 @@ my-ios-game — PWA 街机壳 + Supabase 云端。
 
 自测：配置 SUPABASE_ANON_KEY 后执行 python tests/test_supabase_profiles.py（写库后自动删测试行）
 
-贪吃蛇皮肤：profiles.unlockedSkins（text[]）、currentSkin；阈值 27/96/168/222/328；迁移见 migrations/002_*.sql（RLS 已关闭）
+贪吃蛇已移除：大厅仅保留记账簿、备忘清单、好孕食谱、RPA 和听书。旧数据库使用 python supabase_migrate.py migrations\021_remove_snake.sql 清理游戏分数、皮肤及经济字段，保留昵称登录档案和其他模块数据。历史迁移保留用于追溯；已有数据库不要重放全部历史迁移。
 
 好孕食谱：pregnancy_user_config、pregnancy_recipes（007）；种子「山药滋补红烧牛腩」；首页「好孕食谱」。006 为序号占位；勿再往 profiles 写孕期字段。
 
