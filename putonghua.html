@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>普通话学习 · My Arcade Hub</title>
+  <style>
+    :root { color-scheme: light; --bg: #F5F7FA; --ink: #111827; --muted: #5B6678; --accent: #168557; --soft: #E8F7EE; --line: rgba(17, 24, 39, 0.06); --shadow: 0 6px 18px rgba(17, 24, 39, 0.055); --radius: 16px; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    button, select { font: inherit; color: inherit; }
+    button, select, .home { min-height: 44px; border: 0; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px var(--line); }
+    button:not(:disabled), select, .home { cursor: pointer; }
+    button:focus-visible, select:focus-visible, .home:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    header { position: sticky; top: 0; z-index: 1; background: var(--bg); padding-top: env(safe-area-inset-top); }
+    .wrap { width: min(100%, 760px); margin: auto; padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); }
+    .heading, .toolbar, .pager { display: flex; align-items: center; gap: 8px; }
+    h1 { margin: 0; flex: 1; font-size: 20px; font-weight: 750; }
+    .home { display: grid; place-items: center; width: 44px; flex-shrink: 0; color: var(--muted); text-decoration: none; font-size: 22px; }
+    .overview, .category { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); }
+    .overview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; }
+    .overview p { margin: 0; font-size: 13px; color: var(--muted); }
+    .overview-total { display: block; margin-top: 4px; color: var(--ink); }
+    #notebook-count { font-size: 28px; font-weight: 750; font-variant-numeric: tabular-nums; }
+    #review-notebook { padding: 0 12px; background: var(--soft); color: #14633f; font-weight: 650; box-shadow: none; }
+    #review-notebook:disabled { opacity: 0.6; }
+    #lobby h2 { font-size: 17px; margin: 20px 0 10px; }
+    #categories { display: flex; flex-direction: column; gap: 12px; }
+    .category { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 68px; padding: 12px; text-align: left; }
+    .category:active { background: #FAFBFD; }
+    .category-icon { display: grid; place-items: center; flex: 0 0 38px; height: 38px; border-radius: 12px; background: var(--icon-bg, #EEF1F6); color: var(--icon-ink, #5B6678); }
+    .category-icon svg { width: 20px; height: 20px; }
+    [data-category="sibilants"] { --icon-bg: #ECEFFF; --icon-ink: #5560D9; }
+    [data-category="nasal-finals"] { --icon-bg: #E6F6F8; --icon-ink: #0E7885; }
+    [data-category="nl"] { --icon-bg: #E8F7EE; --icon-ink: #168557; }
+    [data-category="polyphones"] { --icon-bg: #FFF3D6; --icon-ink: #936216; }
+    [data-category="third-tone"] { --icon-bg: #EEEFFE; --icon-ink: #6457B8; }
+    .category-copy { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+    .category-copy strong { font-size: 15px; line-height: 1.2; white-space: nowrap; }
+    .category-copy small { font-size: 11px; color: #667387; line-height: 1.35; overflow-wrap: anywhere; }
+    .category-count { flex: none; padding: 4px 7px; border-radius: 999px; background: #EEF1F6; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .category-count.has-marks { background: var(--soft); color: #14633f; }
+    .category-arrow { flex: 0 0 12px; width: 12px; height: 16px; color: #8B95A7; }
+    @media (max-width: 359px) {
+      .category { gap: 6px; padding: 10px; }
+      .category-icon { flex-basis: 32px; height: 32px; border-radius: 10px; }
+      .category-copy strong { font-size: 14px; }
+      .category-count { padding-inline: 5px; }
+      h1 { font-size: 17px; }
+    }
+    #mark-mode { padding: 0 12px; font-weight: 600; }
+    #mark-mode[aria-pressed="true"] { background: var(--soft); color: #14633f; }
+    .toolbar { margin-top: 8px; }
+    .toolbar button { flex: 1; padding: 0 6px; }
+    .toolbar button[aria-pressed="true"] { background: var(--soft); color: #14633f; font-weight: 600; }
+    #review-toggle, #review-next { padding: 0 12px; }
+    #review-next { background: var(--accent); border-color: var(--accent); color: white; }
+    #review-next:disabled { background: #EEF1F6; color: var(--muted); }
+    #review-actions { flex-wrap: wrap; }
+    #review-progress { flex-basis: 100%; font-size: 14px; color: var(--muted); margin: 0; }
+    .review-setting { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; cursor: pointer; }
+    .review-setting input { accent-color: var(--accent); }
+    [hidden] { display: none !important; }
+    #words { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+    .word { min-width: 0; height: 78px; padding: 4px 1px; display: grid; grid-template-rows: 29px 1fr; place-items: center; }
+    .word:disabled { opacity: 1; }
+    .word[aria-pressed="true"], .word.is-marked { background: #FFF3D6; box-shadow: inset 0 0 0 1px #F1D49C; }
+    .reading { font-family: "Segoe UI", sans-serif; font-size: 13px; line-height: 14px; color: var(--muted); white-space: pre-line; text-align: center; }
+    .word[aria-expanded="false"] .reading { visibility: hidden; }
+    .hanzi { font-size: 29px; line-height: 1.2; }
+    .pager { position: sticky; bottom: 0; justify-content: center; padding: 8px 4px calc(8px + env(safe-area-inset-bottom)); background: var(--bg); box-shadow: 0 -2px 12px var(--line); }
+    .pager button, .pager select { padding: 0 10px; }
+    .pager button:disabled { color: var(--muted); background: #eef2ef; }
+    #status { text-align: center; color: var(--muted); }
+    #storage-warning { color: #95450d; font-size: 13px; margin: 8px 0 0; }
+    @media (min-width: 760px) { #words { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; } }
+  </style>
+  <script defer src="putonghua-data.js"></script>
+  <script defer src="putonghua.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="heading">
+        <a id="back" class="home" href="./index.html" aria-label="返回主页" title="返回主页">‹</a>
+        <h1 id="heading" tabindex="-1">普通话学习</h1>
+        <button id="review-toggle" type="button" hidden>复习</button>
+        <button id="mark-mode" type="button" aria-pressed="false" hidden>开始标记</button>
+      </div>
+      <div id="study-toolbar" class="toolbar" role="group" aria-label="字表视图" hidden>
+        <button id="all" type="button" aria-pressed="true">全部字表</button>
+        <button id="marked" type="button" aria-pressed="false">只看已标记（0）</button>
+      </div>
+      <div id="review-toolbar" class="toolbar" role="group" aria-label="复习范围" hidden>
+        <button id="review-all" type="button" aria-pressed="false">全部随机</button>
+        <button id="review-marked" type="button" aria-pressed="false">已标记的随机</button>
+      </div>
+      <div id="review-actions" class="toolbar" hidden>
+        <p id="review-progress" role="status"></p>
+        <label class="review-setting"><input id="hide-pinyin" type="checkbox" checked> 隐藏拼音</label>
+        <button id="review-next" type="button">换一批</button>
+      </div>
+      <p id="storage-warning" role="status" hidden>当前浏览器无法保存标记，刷新后改动可能丢失。</p>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="lobby" aria-labelledby="lobby-title" hidden>
+      <div class="overview">
+        <p>已标记生字<span class="overview-total"><strong id="notebook-count">0</strong> 字</span></p>
+        <button id="review-notebook" type="button">复习全部生字</button>
+      </div>
+      <h2 id="lobby-title">专项训练大厅</h2>
+      <div id="categories"></div>
+    </section>
+    <p id="status" role="status">正在加载字表…</p>
+    <div id="words" aria-label="汉字与拼音" hidden></div>
+  </main>
+  <nav id="pager" class="pager" aria-label="字表分页" hidden>
+    <button id="prev" type="button">上一页</button>
+    <select id="page" aria-label="跳转到页码"></select>
+    <button id="next" type="button">下一页</button>
+  </nav>
+</body>
+</html>
