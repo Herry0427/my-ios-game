@@ -18,23 +18,32 @@
 
   const pageSize = 100;
   const key = 'arcade.putonghua.marked.v1';
-  const known = new Set(entries.map(([character]) => character));
+  const readingsByCharacter = new Map(entries);
+  const polyphones = window.PUTONGHUA_POLYPHONES || {};
+  const extraReadings = window.PUTONGHUA_EXTRA_READINGS || {};
+  const splitReadings = pinyin => pinyin.split('/').map(reading => reading.trim().normalize('NFC')).filter(Boolean);
+  function characterReadings(character, pinyin) {
+    const examples = new Map((polyphones[character] || []).map(row => [row.pinyin.normalize('NFC'), row.words]));
+    const readings = new Set([...splitReadings(pinyin), ...examples.keys(), ...(extraReadings[character] || [])]);
+    return Array.from(readings, reading => ({ pinyin: reading, words: examples.get(reading) }));
+  }
+
   const categories = [
     ['sibilants', '平翘舌专项', 'z/c/s 与 zh/ch/sh', readings => readings.some(reading => /^(?:zh|ch|sh|[zcs](?!h))/.test(reading))],
     ['nasal-finals', '前后鼻音专项', 'in/ing · en/eng · an/ang', readings => readings.some(reading => /(?:in|en|an)g?$/.test(reading))],
     ['nl', '鼻边音专项', 'n 与 l 区分', readings => readings.some(reading => /^[nl]/.test(reading))],
-    ['polyphones', '高频多音字', '一字多音辨析', readings => readings.length > 1],
+    ['polyphones', '高频多音字', '一字多音辨析', (_, pinyin, character) => splitReadings(pinyin).length > 1 || (polyphones[character]?.length || 0) > 1],
     ['third-tone', '上声（三声）专项', '第三声读音训练', (_, pinyin) => pinyin.normalize('NFD').includes('\u030c')],
     ['all', '全部字库总表', '4,100 字完整音序表', () => true]
   ].map(([id, name, description, matches]) => ({
     id, name, description,
-    words: entries.filter(([, pinyin]) => matches(pinyin.toLowerCase().normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '').split('/').map(reading => reading.trim()), pinyin))
+    words: entries.filter(([character, pinyin]) => matches(pinyin.toLowerCase().normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').split('/').map(reading => reading.trim()), pinyin, character))
   }));
   let marks = new Set();
   try {
     const saved = JSON.parse(localStorage.getItem(key));
-    if (Array.isArray(saved)) marks = new Set(saved.filter(character => known.has(character)));
+    if (Array.isArray(saved)) marks = new Set(saved.filter(character => readingsByCharacter.has(character)));
   } catch (error) {
     if (!(error instanceof SyntaxError)) find('storage-warning').hidden = false;
   }
@@ -60,6 +69,9 @@
   const back = find('back');
   const notebook = find('review-notebook');
   const categoryList = find('categories');
+  const detail = find('character-detail');
+  const detailMark = find('detail-mark');
+  let detailCharacter = null;
   const countMarks = words => words.filter(([character]) => marks.has(character)).length;
   const categoryIcons = {
     sibilants: 'M9 18h6 M12 22v-4 M5 10v2a7 7 0 0 0 14 0v-2 M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z',
@@ -119,33 +131,113 @@
     button.setAttribute('aria-pressed', String(selected));
   }
 
-  function renderWords(visible, canEdit) {
+  function toggleMark(character) {
+    if (marks.has(character)) marks.delete(character);
+    else marks.add(character);
+    try {
+      localStorage.setItem(key, JSON.stringify([...marks]));
+    } catch {
+      find('storage-warning').hidden = false;
+    }
+  }
+
+  function updateDetailMark() {
+    const selected = marks.has(detailCharacter);
+    showMark(detailMark, selected);
+    detailMark.textContent = selected ? '取消标记生字' : '标记生字';
+  }
+
+  function openDetail(character) {
+    detailCharacter = character;
+    find('detail-character').textContent = character;
+    updateDetailMark();
+    find('detail-readings').replaceChildren(...characterReadings(character, readingsByCharacter.get(character)).map(({ pinyin, words }) => {
+      const row = document.createElement('li');
+      const sound = document.createElement('strong');
+      sound.textContent = pinyin;
+      row.append(sound);
+      if (words) {
+        const examples = document.createElement('span');
+        examples.className = 'detail-examples';
+        examples.textContent = words;
+        row.append(examples);
+      }
+      return row;
+    }));
+    detail.showModal();
+  }
+
+  find('detail-close').addEventListener('click', () => detail.close());
+  detail.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    detail.close();
+  });
+  detail.addEventListener('click', event => {
+    if (event.target === detail) detail.close();
+  });
+  detail.addEventListener('close', () => {
+    const word = Array.from(grid.children).find(button => button.dataset.character === detailCharacter);
+    (word || markedButton).focus({ preventScroll: true });
+    detailCharacter = null;
+  });
+  detailMark.addEventListener('click', () => {
+    if (!detailCharacter) return;
+    toggleMark(detailCharacter);
+    updateDetailMark();
+    render();
+  });
+
+  function renderWords(visible) {
+    const showHints = !reviewing && category?.id === 'polyphones';
+    grid.classList.toggle('review-grid', reviewing);
     grid.replaceChildren(...visible.map(([character, pinyin]) => {
       const word = document.createElement('button');
       word.type = 'button';
       word.className = 'word';
       word.dataset.character = character;
-      word.disabled = !canEdit;
+      word.disabled = reviewing && !hidePinyin.checked;
       const reading = document.createElement('span');
       reading.className = 'reading';
-      reading.textContent = pinyin.replace('/', ' /\n');
+      reading.textContent = reviewing
+        ? characterReadings(character, pinyin).map(row => row.pinyin).join(' / ')
+        : pinyin.replace('/', ' /\n');
       const hanzi = document.createElement('span');
       hanzi.className = 'hanzi';
       hanzi.textContent = character;
+      const answers = document.createElement('span');
+      answers.className = 'word-answer';
+      answers.append(reading);
+      if (showHints || reviewing) {
+        word.classList.add('word-with-hints');
+        const hints = document.createElement('span');
+        hints.className = 'word-hints';
+        const examples = (polyphones[character] || []).map(({ pinyin, words }) => `${pinyin} ${words.split(' / ')[0]}`);
+        if (reviewing) {
+          for (const example of examples) {
+            const line = document.createElement('span');
+            line.textContent = example;
+            hints.append(line);
+          }
+        } else {
+          hints.textContent = examples.join(' · ');
+        }
+        answers.append(hints);
+      }
       if (reviewing) {
         word.classList.toggle('is-marked', marks.has(character));
         if (hidePinyin.checked) {
           const expanded = revealed.has(character);
           word.disabled = false;
           word.setAttribute('aria-expanded', String(expanded));
-          reading.id = `reading-${character}`;
-          word.setAttribute('aria-controls', reading.id);
+          answers.id = `reading-${character}`;
+          word.setAttribute('aria-controls', answers.id);
           if (!expanded) word.setAttribute('aria-label', `揭晓「${character}」的拼音`);
         }
       } else {
         showMark(word, marks.has(character));
       }
-      word.append(reading, hanzi);
+      word.append(answers, hanzi);
       return word;
     }));
   }
@@ -212,7 +304,7 @@
       reviewNext.disabled = !batch.length;
       status.hidden = !reviewSource || batch.length > 0;
       status.textContent = '还没有标记的字';
-      renderWords(batch, false);
+      renderWords(batch);
       return;
     }
     const visible = markedOnly ? category.words.filter(([character]) => marks.has(character)) : category.words;
@@ -235,7 +327,7 @@
     previous.disabled = page === 0;
     next.disabled = page >= pages - 1;
 
-    renderWords(visible.slice(page * pageSize, (page + 1) * pageSize), editing);
+    renderWords(visible.slice(page * pageSize, (page + 1) * pageSize));
   }
 
   function resetReview(source = null) {
@@ -306,7 +398,6 @@
     editing = !editing;
     showMark(modeButton, editing);
     modeButton.textContent = editing ? '结束标记' : '开始标记';
-    for (const word of grid.children) word.disabled = !editing;
   });
   grid.addEventListener('click', event => {
     const word = event.target.closest('button[data-character]');
@@ -320,14 +411,11 @@
       }
       return;
     }
-    if (!editing) return;
-    if (marks.has(character)) marks.delete(character);
-    else marks.add(character);
-    try {
-      localStorage.setItem(key, JSON.stringify([...marks]));
-    } catch {
-      find('storage-warning').hidden = false;
+    if (!editing) {
+      openDetail(character);
+      return;
     }
+    toggleMark(character);
     if (markedOnly) {
       const index = Array.prototype.indexOf.call(grid.children, word);
       render();
