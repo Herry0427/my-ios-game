@@ -155,7 +155,7 @@
     const sound = document.createElement('span');
     sound.className = 'example-pinyin';
     sound.textContent = pinyin;
-    label.append(text, sound);
+    label.append(sound, text);
     return label;
   }
 
@@ -203,7 +203,7 @@
   function renderWords(visible) {
     grid.classList.toggle('review-grid', reviewing);
     grid.replaceChildren(...visible.map(([character, pinyin]) => {
-      const readingGroups = characterReadings(character, pinyin);
+      const readingGroups = reviewing ? characterReadings(character, pinyin) : [];
       const word = document.createElement('button');
       word.type = 'button';
       word.className = 'word';
@@ -222,11 +222,9 @@
       answers.append(reading);
       const examples = readingGroups.flatMap(row => row.examples.slice(0, 1));
       if (examples.length) {
-        word.classList.add('word-with-hints');
         const hints = document.createElement('span');
         hints.className = 'word-hints';
-        const previewCount = category?.id === 'polyphones' ? 2 : 1;
-        hints.append(...(reviewing ? examples : examples.slice(0, previewCount)).map(exampleLabel));
+        hints.append(...examples.map(exampleLabel));
         answers.append(hints);
       }
       if (reviewing) {

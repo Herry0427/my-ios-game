@@ -68,11 +68,9 @@
     .reading { font-family: "Segoe UI", sans-serif; font-size: 13px; line-height: 14px; color: var(--muted); white-space: pre-line; text-align: center; }
     .word-answer { display: grid; justify-items: center; align-content: center; width: 100%; min-width: 0; }
     .word[aria-expanded="false"] .word-answer { visibility: hidden; }
-    .word-with-hints { height: 128px; grid-template-rows: 80px 1fr; }
     .word-hints { display: grid; width: 100%; color: var(--muted); font-size: 11px; line-height: 13px; text-align: center; }
     .example-label { display: grid; min-width: 0; }
     .example-pinyin { color: var(--muted); }
-    .word:not(.review-grid .word) .example-label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #words.review-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .review-grid .word { height: auto; min-height: 165px; padding: 8px 5px; grid-template-rows: 1fr 38px; }
     .review-grid .word-hints { gap: 4px; margin-top: 3px; overflow-wrap: anywhere; font-size: 12px; line-height: 15px; }
@@ -86,8 +84,9 @@
     #detail-mark[aria-pressed="true"] { background: #FFF3D6; color: #795016; }
     #detail-close { flex: 0 0 44px; background: #EEF1F6; color: var(--muted); font-size: 22px; }
     #detail-readings { display: grid; gap: 12px; margin: 14px 0 0; padding: 0; list-style: none; }
-    #detail-readings li { display: grid; gap: 4px; }
-    .detail-examples { display: grid; gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--bg); overflow-wrap: anywhere; }
+    #detail-readings li { display: grid; grid-template-columns: 3.5em minmax(0, 1fr); align-items: center; gap: 8px; }
+    .detail-examples { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 7px 10px; border-radius: 8px; background: var(--bg); overflow-wrap: anywhere; }
+    .detail-examples .example-pinyin { font-size: 13px; }
     .pager { position: sticky; bottom: 0; justify-content: center; padding: 8px 4px calc(8px + env(safe-area-inset-bottom)); background: var(--bg); box-shadow: 0 -2px 12px var(--line); }
     .pager button, .pager select { padding: 0 10px; }
     .pager button:disabled { color: var(--muted); background: #eef2ef; }
