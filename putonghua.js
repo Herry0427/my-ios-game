@@ -23,9 +23,9 @@
   const extraReadings = window.PUTONGHUA_EXTRA_READINGS || {};
   const splitReadings = pinyin => pinyin.split('/').map(reading => reading.trim().normalize('NFC')).filter(Boolean);
   function characterReadings(character, pinyin) {
-    const examples = new Map((polyphones[character] || []).map(row => [row.pinyin.normalize('NFC'), row.words]));
-    const readings = new Set([...splitReadings(pinyin), ...examples.keys(), ...(extraReadings[character] || [])]);
-    return Array.from(readings, reading => ({ pinyin: reading, words: examples.get(reading) }));
+    const groups = new Map((polyphones[character] || []).map(row => [row.pinyin.normalize('NFC'), row.examples || []]));
+    const readings = new Set([...splitReadings(pinyin), ...groups.keys(), ...(extraReadings[character] || [])]);
+    return Array.from(readings, reading => ({ pinyin: reading, examples: groups.get(reading) || [] }));
   }
 
   const categories = [
@@ -147,20 +147,32 @@
     detailMark.textContent = selected ? '取消标记生字' : '标记生字';
   }
 
+  function exampleLabel({ word, pinyin }) {
+    const label = document.createElement('span');
+    label.className = 'example-label';
+    const text = document.createElement('span');
+    text.textContent = word;
+    const sound = document.createElement('span');
+    sound.className = 'example-pinyin';
+    sound.textContent = pinyin;
+    label.append(text, sound);
+    return label;
+  }
+
   function openDetail(character) {
     detailCharacter = character;
     find('detail-character').textContent = character;
     updateDetailMark();
-    find('detail-readings').replaceChildren(...characterReadings(character, readingsByCharacter.get(character)).map(({ pinyin, words }) => {
+    find('detail-readings').replaceChildren(...characterReadings(character, readingsByCharacter.get(character)).map(({ pinyin, examples }) => {
       const row = document.createElement('li');
       const sound = document.createElement('strong');
       sound.textContent = pinyin;
       row.append(sound);
-      if (words) {
-        const examples = document.createElement('span');
-        examples.className = 'detail-examples';
-        examples.textContent = words;
-        row.append(examples);
+      if (examples.length) {
+        const list = document.createElement('span');
+        list.className = 'detail-examples';
+        list.append(...examples.map(exampleLabel));
+        row.append(list);
       }
       return row;
     }));
@@ -189,9 +201,9 @@
   });
 
   function renderWords(visible) {
-    const showHints = !reviewing && category?.id === 'polyphones';
     grid.classList.toggle('review-grid', reviewing);
     grid.replaceChildren(...visible.map(([character, pinyin]) => {
+      const readingGroups = characterReadings(character, pinyin);
       const word = document.createElement('button');
       word.type = 'button';
       word.className = 'word';
@@ -200,7 +212,7 @@
       const reading = document.createElement('span');
       reading.className = 'reading';
       reading.textContent = reviewing
-        ? characterReadings(character, pinyin).map(row => row.pinyin).join(' / ')
+        ? readingGroups.map(row => row.pinyin).join(' / ')
         : pinyin.replace('/', ' /\n');
       const hanzi = document.createElement('span');
       hanzi.className = 'hanzi';
@@ -208,20 +220,13 @@
       const answers = document.createElement('span');
       answers.className = 'word-answer';
       answers.append(reading);
-      if (showHints || reviewing) {
+      const examples = readingGroups.flatMap(row => row.examples.slice(0, 1));
+      if (examples.length) {
         word.classList.add('word-with-hints');
         const hints = document.createElement('span');
         hints.className = 'word-hints';
-        const examples = (polyphones[character] || []).map(({ pinyin, words }) => `${pinyin} ${words.split(' / ')[0]}`);
-        if (reviewing) {
-          for (const example of examples) {
-            const line = document.createElement('span');
-            line.textContent = example;
-            hints.append(line);
-          }
-        } else {
-          hints.textContent = examples.join(' · ');
-        }
+        const previewCount = category?.id === 'polyphones' ? 2 : 1;
+        hints.append(...(reviewing ? examples : examples.slice(0, previewCount)).map(exampleLabel));
         answers.append(hints);
       }
       if (reviewing) {
@@ -256,17 +261,17 @@
   }
 
   function drawBatch() {
+    const pool = reviewPool();
     const previousBatch = new Set(batch.map(([character]) => character));
-    const fresh = [];
-    const earlier = [];
-    const recent = [];
-    for (const entry of reviewPool()) {
-      const [character] = entry;
-      if (!seen.has(character)) fresh.push(entry);
-      else if (!previousBatch.has(character)) earlier.push(entry);
-      else recent.push(entry);
+    let fresh = pool.filter(([character]) => !seen.has(character));
+    if (pool.length && !fresh.length) {
+      for (const [character] of pool) seen.delete(character);
+      fresh = [...shuffle(pool.filter(([character]) => !previousBatch.has(character))),
+        ...shuffle(pool.filter(([character]) => previousBatch.has(character)))];
+    } else {
+      shuffle(fresh);
     }
-    batch = [...shuffle(fresh), ...shuffle(earlier), ...shuffle(recent)].slice(0, batchSize);
+    batch = fresh.slice(0, batchSize);
     for (const [character] of batch) seen.add(character);
     revealed.clear();
     render();
@@ -300,7 +305,8 @@
       showMark(reviewMarked, reviewSource === 'marked');
       const pool = reviewSource ? reviewPool() : [];
       const covered = pool.filter(([character]) => seen.has(character)).length;
-      find('review-progress').textContent = `本批 ${batch.length} 字 · 本次已见 ${covered} / ${pool.length}`;
+      find('review-progress').textContent = `本批 ${batch.length} 字 · 本轮已见 ${covered} / ${pool.length}`;
+      reviewNext.textContent = pool.length && covered === pool.length ? '开始新一轮' : '换一批';
       reviewNext.disabled = !batch.length;
       status.hidden = !reviewSource || batch.length > 0;
       status.textContent = '还没有标记的字';

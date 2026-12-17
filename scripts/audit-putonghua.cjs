@@ -39,11 +39,66 @@ function tone(syllable) {
 const modern = /\b(?:archaic|ancient|obsolete|erroneous|dialect|old (?:variant|pronunciation|form)|variant of|Japanese|Cantonese)\b/i;
 const single = new Map();
 const support = new Map();
+const phraseSounds = new Map();
+const explicitSounds = new Map([
+  ['嚓的一声', ['cā', 'de', 'yì', 'shēng']],
+  ['喀嚓', ['kā', 'chā']],
+  ['啊？你说什么？', ['á', 'nǐ', 'shuō', 'shén', 'me']],
+  ['啊？怎么会这样？', ['ǎ', 'zěn', 'me', 'huì', 'zhè', 'yàng']],
+  ['啊，原来如此！', ['à', 'yuán', 'lái', 'rú', 'cǐ']],
+  ['去罢', ['qù', 'ba']], ['大伯子', ['dà', 'bǎi', 'zi']],
+  ['查姓', ['zhā', 'xìng']], ['李晟', ['lǐ', 'shèng']],
+  ['水中坻', ['shuǐ', 'zhōng', 'chí']], ['一幢楼', ['yí', 'zhuàng', 'lóu']],
+  ['走咯', ['zǒu', 'lo']], ['胳肢', ['gé', 'zhi']], ['估衣', ['gù', 'yī']],
+  ['柜柳', ['jǔ', 'liǔ']], ['祭姓', ['zhài', 'xìng']], ['纪姓', ['jǐ', 'xìng']],
+  ['震天价响', ['zhèn', 'tiān', 'jie', 'xiǎng']], ['楷树', ['jiē', 'shù']],
+  ['把水凉一凉', ['bǎ', 'shuǐ', 'liàng', 'yi', 'liàng']], ['好咧', ['hǎo', 'lie']],
+  ['馏馒头', ['liù', 'mán', 'tou']], ['回家喽', ['huí', 'jiā', 'lou']],
+  ['碌碡', ['liù', 'zhou']], ['蚂蚱', ['mà', 'zha']], ['干么', ['gàn', 'ma']],
+  ['沙子眯了眼', ['shā', 'zi', 'mí', 'le', 'yǎn']], ['摩挲', ['mā', 'sa']],
+  ['缪姓', ['miào', 'xìng']], ['那姓', ['nā', 'xìng']],
+  ['哦？是这样吗？', ['ó', 'shì', 'zhè', 'yàng', 'ma']],
+  ['知道了喔', ['zhī', 'dào', 'le', 'o']], ['公鸡喔喔叫', ['gōng', 'jī', 'wō', 'wō', 'jiào']],
+  ['炮羊肉', ['bāo', 'yáng', 'ròu']], ['瀑河', ['bào', 'hé']],
+  ['以女妻之', ['yǐ', 'nǚ', 'qì', 'zhī']], ['流水浅浅', ['liú', 'shuǐ', 'jiān', 'jiān']],
+  ['区姓', ['ōu', 'xìng']], ['把羊圈起来', ['bǎ', 'yáng', 'juān', 'qǐ', 'lái']],
+  ['屯卦', ['zhūn', 'guà']], ['好哇', ['hǎo', 'wa']], ['唯唯诺诺', ['wěi', 'wěi', 'nuò', 'nuò']],
+  ['殷其雷', ['yǐn', 'qí', 'léi']], ['於姓', ['yū', 'xìng']],
+  ['这个', ['zhèi', 'ge']], ['织机的综', ['zhī', 'jī', 'de', 'zèng']],
+  ['捌元', ['bā', 'yuán']], ['卞姓', ['biàn', 'xìng']], ['元素钚', ['yuán', 'sù', 'bù']],
+  ['草字头（艹）', ['cǎo', 'zì', 'tóu', 'cǎo']], ['傣族', ['dǎi', 'zú']],
+  ['钒钢', ['fán', 'gāng']], ['淝水', ['féi', 'shuǐ']], ['吩咐', ['fēn', 'fu']],
+  ['玉珩', ['yù', 'héng']], ['後来', ['hòu', 'lái']], ['硷性', ['jiǎn', 'xìng']],
+  ['玖元', ['jiǔ', 'yuán']], ['濑户', ['lài', 'hù']], ['好嘞', ['hǎo', 'lei']],
+  ['潞城', ['lù', 'chéng']], ['獠猡', ['liáo', 'luó']], ['咩咩叫', ['miē', 'miē', 'jiào']],
+  ['氖灯', ['nǎi', 'dēng']], ['鼻衄', ['bí', 'nǜ']], ['耪地', ['pǎng', 'dì']],
+  ['呸！', ['pēi']], ['嘭的一声', ['pēng', 'de', 'yì', 'shēng']], ['堋土', ['péng', 'tǔ']],
+  ['苤蓝', ['piě', 'lan']], ['柒元', ['qī', 'yuán']], ['仨人', ['sā', 'rén']],
+  ['叁元', ['sān', 'yuán']], ['缇色', ['tí', 'sè']], ['元素锑', ['yuán', 'sù', 'tī']],
+  ['烊化', ['yáng', 'huà']], ['咦？', ['yí']], ['元素铱', ['yuán', 'sù', 'yī']],
+  ['元素锗', ['yuán', 'sù', 'zhě']],
+  ['唉，真可惜！', ['ài', 'zhēn', 'kě', 'xī']], ['榜船', ['bàng', 'chuán']],
+  ['膀肿', ['pāng', 'zhǒng']], ['晟姓', ['chéng', 'xìng']],
+  ['佃猎', ['tián', 'liè']], ['磨硐', ['mó', 'tóng']], ['繁姓', ['pó', 'xìng']],
+  ['杠房', ['gāng', 'fáng']], ['广部', ['yǎn', 'bù']], ['傀奇', ['guī', 'qí']],
+  ['炔姓', ['guì', 'xìng']], ['寒价', ['hán', 'jiè']], ['蕉萃', ['qiáo', 'cuì']],
+  ['节骨眼', ['jiē', 'gu', 'yǎn']], ['拉口子', ['lá', 'kǒu', 'zi']],
+  ['拉下功课', ['là', 'xià', 'gōng', 'kè']], ['乜斜', ['miē', 'xie']],
+  ['家雀儿', ['jiā', 'qiāo', 'ér']], ['擞炉灰', ['sòu', 'lú', 'huī']], ['咋呼', ['zhā', 'hu']],
+  ['诶？', ['éi']], ['诶！', ['ēi']], ['诶，怎么回事？', ['ěi', 'zěn', 'me', 'huí', 'shì']], ['诶，好！', ['èi', 'hǎo']],
+  ['咐嘱', ['fù', 'zhǔ']], ['砩石', ['fú', 'shí']], ['嚯，好大！', ['huò', 'hǎo', 'dà']],
+  ['靳姓', ['jìn', 'xìng']], ['嗯？', ['ń']], ['嗯，我知道了。', ['ǹ', 'wǒ', 'zhī', 'dào', 'le']]
+]);
+function addPhrase(word, sounds) {
+  if (!phraseSounds.has(word)) phraseSounds.set(word, new Map());
+  phraseSounds.get(word).set(sounds.join(' '), sounds);
+}
 const known = new Set(entries.map(([character]) => character));
 for (const { simplified: word, pinyin, english } of reference) {
   if (!/^[\u4e00-\u9fff]+$/.test(word) || !english.some(gloss => !modern.test(gloss) && !/^CL:/.test(gloss))) continue;
   const sounds = pinyin.trim().split(/\s+/).map(tone);
   if (sounds.length !== word.length || sounds.some(sound => !sound)) continue;
+  if (word.length > 1) addPhrase(word, sounds);
   for (let index = 0; index < word.length; index++) {
     const character = word[index];
     if (!known.has(character)) continue;
@@ -61,7 +116,8 @@ for (const { simplified: word, pinyin, english } of reference) {
 
 const corrections = new Map([
   ['冰', ['bīng']], ['草', ['cǎo']], ['槽', ['cáo']], ['册', ['cè']],
-  ['蔡', ['cài']], ['伯', ['bó', 'bǎi']], ['肖', ['xiào', 'xiāo']]
+  ['蔡', ['cài']], ['伯', ['bó', 'bǎi']], ['肖', ['xiào', 'xiāo']],
+  ['诶', ['ēi', 'éi', 'ěi', 'èi']]
 ]);
 const exampleCorrections = new Map([
   ['伯:bǎi', '大伯子'], ['肖:xiāo', '肖姓'], ['肖:xiào', '肖像'],
@@ -107,6 +163,8 @@ const exampleCorrections = new Map([
 const localExamples = new Map();
 for (const [word, readings] of Object.entries(phraseReference)) {
   if (!/^[\u4e00-\u9fff]{2,4}$/.test(word) || word.length !== readings.length) continue;
+  const sounds = readings.map(reading => reading[0]?.normalize('NFC'));
+  if (sounds.every(Boolean)) addPhrase(word, sounds);
   for (let index = 0; index < word.length; index++) {
     const sound = readings[index][0]?.normalize('NFC');
     if (!sound || word.indexOf(word[index]) !== word.lastIndexOf(word[index])) continue;
@@ -116,11 +174,21 @@ for (const [word, readings] of Object.entries(phraseReference)) {
   }
 }
 
+function wholeWordPinyin(word, character, pinyin) {
+  const explicit = explicitSounds.get(word);
+  const letters = [...word].filter(letter => /[\u4e00-\u9fff]/.test(letter));
+  const options = explicit ? [explicit] : [...(phraseSounds.get(word)?.values() || [])];
+  const matching = options.filter(sounds => sounds.length === letters.length &&
+    letters.some((letter, index) => letter === character && sounds[index] === pinyin));
+  return matching.length === 1 ? matching[0].join(' ') : null;
+}
+
 const revised = [];
 const revisedExamples = {};
 const revisedExtra = {};
 const unconfirmed = [];
 const missingExamples = [];
+const missingWordPinyin = [];
 let removed = 0;
 let exampleDelta = 0;
 let changed = 0;
@@ -145,15 +213,26 @@ for (const [character, original] of entries) {
     const replacement = exampleCorrections.get(`${character}:${pinyin}`);
     const evidence = wordEvidence(pinyin);
     const valid = words.split(' / ').filter(word => evidence.has(word));
-    const fallback = accepted.length > 1 && !valid.length
-      ? [...evidence].filter(word => word.length <= 4).sort((left, right) => left.length - right.length)[0]
-      : '';
-    const text = replacement || (['冰', '草'].includes(character) ? words : valid.join(' / ') || fallback);
+    const manual = [...explicitSounds.keys()].find(word => wholeWordPinyin(word, character, pinyin));
+    const fallback = [...new Set([...evidence, ...(localExamples.get(`${character}:${pinyin}`) || [])])]
+      .filter(word => word.length <= 4 && wholeWordPinyin(word, character, pinyin))
+      .sort((left, right) => left.length - right.length);
+    const text = replacement || valid.join(' / ') || manual || fallback[0] || (['冰', '草'].includes(character) ? words : '');
     if (!text && accepted.length > 1) {
       const key = `${character}:${pinyin}`;
       missingExamples.push([key, ...(localExamples.get(key) || []).slice(0, 4)]);
     }
-    return text ? [{ pinyin, words: text }] : [];
+    if (!text) return [];
+    const annotated = text.split(' / ').flatMap(word => {
+      const reading = wholeWordPinyin(word, character, pinyin);
+      return reading ? [{ word, pinyin: reading }] : [];
+    });
+    if (!annotated.length && (manual || fallback.length)) {
+      const word = manual || fallback[0];
+      annotated.push({ word, pinyin: wholeWordPinyin(word, character, pinyin) });
+    }
+    if (!annotated.length) missingWordPinyin.push(`${character}:${pinyin}`);
+    return [{ pinyin, words: annotated.length ? annotated.map(item => item.word).join(' / ') : text, examples: annotated }];
   });
   if (accepted.length > 1) {
     const withExamples = new Set(exampleRows.map(row => row.pinyin));
@@ -180,10 +259,14 @@ assert.equal(new Map(revised).get('册'), 'cè');
 assert.equal(new Map(revised).get('蔡'), 'cài');
 assert.equal(revisedExamples['差']?.length, 4);
 assert.equal(revisedExamples['嚓']?.length, 2);
+assert(revisedExamples['嚓'].every(row => row.examples.length));
+assert.deepEqual(missingWordPinyin, []);
+assert.equal(Object.keys(revisedExamples).length, revised.length);
 console.log({ audited: entries.length, changed, removed, exampleDelta,
   exampleCharacters: Object.keys(revisedExamples).length,
   contrastingExamples: Object.values(revisedExamples).filter(rows => rows.length > 1).length,
-  readingsWithoutExamplesBeforeFiltering: missingExamples.length, unconfirmed });
+  readingsWithoutExamplesBeforeFiltering: missingExamples.length, missingWordPinyin,
+  charactersWithoutAnnotatedWords: revised.filter(([character]) => !revisedExamples[character]?.some(row => row.examples.length)).map(([character]) => character).join(''), unconfirmed });
 if (!options.includes('--write')) {
   for (const row of missingExamples) console.log(row.join(' '));
 }
