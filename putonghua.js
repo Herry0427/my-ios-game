@@ -23,9 +23,9 @@
   const extraReadings = window.PUTONGHUA_EXTRA_READINGS || {};
   const splitReadings = pinyin => pinyin.split('/').map(reading => reading.trim().normalize('NFC')).filter(Boolean);
   function characterReadings(character, pinyin) {
-    const groups = new Map((polyphones[character] || []).map(row => [row.pinyin.normalize('NFC'), row.examples || []]));
-    const readings = new Set([...splitReadings(pinyin), ...groups.keys(), ...(extraReadings[character] || [])]);
-    return Array.from(readings, reading => ({ pinyin: reading, examples: groups.get(reading) || [] }));
+    const bySound = new Map((polyphones[character] || []).map(row => [row.pinyin.normalize('NFC'), row.examples || []]));
+    const sounds = new Set([...splitReadings(pinyin), ...bySound.keys(), ...(extraReadings[character] || [])]);
+    return Array.from(sounds, sound => ({ pinyin: sound, examples: bySound.get(sound) || [] }));
   }
 
   const categories = [
@@ -155,7 +155,7 @@
     const sound = document.createElement('span');
     sound.className = 'example-pinyin';
     sound.textContent = pinyin;
-    label.append(sound, text);
+    label.append(text, sound);
     return label;
   }
 
@@ -220,11 +220,16 @@
       const answers = document.createElement('span');
       answers.className = 'word-answer';
       answers.append(reading);
-      const examples = readingGroups.flatMap(row => row.examples.slice(0, 1));
+      const examples = reviewing ? readingGroups.flatMap(row => row.examples.slice(0, 1)) : [];
+      let hints = null;
       if (examples.length) {
-        const hints = document.createElement('span');
+        hints = document.createElement('span');
         hints.className = 'word-hints';
-        hints.append(...examples.map(exampleLabel));
+        hints.append(...examples.map(example => {
+          const label = exampleLabel(example);
+          if (reviewing && hidePinyin.checked && !revealed.has(character)) label.hidden = true;
+          return label;
+        }));
         answers.append(hints);
       }
       if (reviewing) {
